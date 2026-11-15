@@ -15,3 +15,6 @@ terraform.tfvars
 
 # Ignore local plan files or crash logs
 *.tfplan
+
+# Ignore environment variable file
+.env
