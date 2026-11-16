@@ -1,17 +1,16 @@
-# S3 Bucket
+# S3 Bucket resource
 resource "aws_s3_bucket" "laplaptech_bucket" {
-  count = length(var.bucket_name)
+  count  = length(var.bucket_name)
   bucket = var.bucket_name[count.index]
 
   tags = {
-    # count_tags_name = length(var.tags["Name"])
-    # Name        = var.tags["Name"][length(var.tags["Name"]).index]
+    Name        = var.bucket_name[count.index]
     Environment = var.tags["Environment"][0]
     Project     = var.tags["Project"][0]
   }
 }
 
-# VPC
+# VPC module
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
   version = "~> 5.0"
@@ -34,7 +33,7 @@ module "vpc" {
   }
 }
 
-# Free S3 Gateway Endpoint attached to private route tables (replaces enable_s3_endpoint)
+# Free S3 Gateway Endpoint attached to private route tables
 resource "aws_vpc_endpoint" "s3" {
   vpc_id            = module.vpc.vpc_id
   service_name      = "com.amazonaws.us-east-1.s3"
@@ -48,3 +47,67 @@ resource "aws_vpc_endpoint" "s3" {
   }
 }
 
+# 1. Security Group for Lambda inside Private Subnets
+resource "aws_security_group" "lambda_ingest_sg" {
+  name        = "laplaptech-lambda-ingest-sg"
+  description = "Allow outbound traffic from Lambda to ClickHouse and S3"
+  vpc_id      = module.vpc.vpc_id
+
+  # Outbound all traffic (allows reaching NAT Gateway -> ClickHouse & S3 Endpoint)
+  egress {
+    from_port   = 0
+    to_port     = 0
+    protocol    = "-1"
+    cidr_blocks = ["0.0.0.0/0"]
+  }
+
+  tags = {
+    Name        = "laplaptech-lambda-ingest-sg"
+    Environment = var.tags["Environment"][0]
+    Project     = var.tags["Project"][0]
+  }
+}
+
+# 2. AWS Lambda Function (Multi-AZ Private Subnets)
+module "lambda_ingest" {
+  source  = "terraform-aws-modules/lambda/aws"
+  version = "~> 7.0"
+
+  function_name = "laplaptech-clickhouse-ingest"
+  description   = "Daily incremental ingestion from ClickHouse to S3 Raw zone"
+  handler       = "ingest.lambda_handler"
+  runtime       = "python3.11"
+  timeout       = 300 # 5 minutes for batch extraction
+  memory_size   = 512
+
+  # Package local Python code from ./src
+  source_path = "${path.module}/src"
+
+  # Attach Lambda to Multi-AZ Private Subnets & Security Group
+  vpc_subnet_ids         = module.vpc.private_subnets
+  vpc_security_group_ids = [aws_security_group.lambda_ingest_sg.id]
+  attach_network_policy  = true # Automatically grants EC2 ENI permissions for VPC
+
+  # Grant permission to write to your existing laplaptech S3 buckets
+  attach_policy_statements = true
+  policy_statements = {
+    s3_write = {
+      effect  = "Allow"
+      actions = ["s3:PutObject", "s3:GetObject", "s3:ListBucket"]
+      resources = concat(
+        aws_s3_bucket.laplaptech_bucket[*].arn,
+        [for b in aws_s3_bucket.laplaptech_bucket : "${b.arn}/*"]
+      )
+    }
+  }
+
+  environment_variables = {
+    # Assumes index [0] in var.bucket_name is your Raw/Bronze bucket
+    RAW_BUCKET_NAME = aws_s3_bucket.laplaptech_bucket[0].bucket
+  }
+
+  tags = {
+    Environment = var.tags["Environment"][0]
+    Project     = var.tags["Project"][0]
+  }
+}
