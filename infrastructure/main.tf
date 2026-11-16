@@ -88,7 +88,7 @@ module "lambda_ingest" {
   vpc_security_group_ids = [aws_security_group.lambda_ingest_sg.id]
   attach_network_policy  = true # Automatically grants EC2 ENI permissions for VPC
 
-  # Grant permission to write to your existing laplaptech S3 buckets
+  # Grant permission to write to S3 AND read ClickHouse credentials from Secrets Manager
   attach_policy_statements = true
   policy_statements = {
     s3_write = {
@@ -99,15 +99,65 @@ module "lambda_ingest" {
         [for b in aws_s3_bucket.laplaptech_bucket : "${b.arn}/*"]
       )
     }
+    secrets_read = {
+      effect    = "Allow"
+      actions   = ["secretsmanager:GetSecretValue"]
+      resources = [aws_secretsmanager_secret.clickhouse_creds.arn]
+    }
   }
 
   environment_variables = {
-    # Assumes index [0] in var.bucket_name is your Raw/Bronze bucket
     RAW_BUCKET_NAME = aws_s3_bucket.laplaptech_bucket[0].bucket
+    SECRET_ARN      = aws_secretsmanager_secret.clickhouse_creds.arn
   }
 
   tags = {
     Environment = var.tags["Environment"][0]
     Project     = var.tags["Project"][0]
   }
+}
+
+# ==============================================================================
+# 3. AWS Secrets Manager (ClickHouse Credentials)
+# ==============================================================================
+resource "aws_secretsmanager_secret" "clickhouse_creds" {
+  name                    = "laplaptech/clickhouse-credentials"
+  description             = "Connection credentials for remote ClickHouse database"
+  recovery_window_in_days = 0 # Allows clean immediate deletion when running terraform destroy
+
+  tags = {
+    Name        = "laplaptech-clickhouse-creds"
+    Environment = var.tags["Environment"][0]
+    Project     = var.tags["Project"][0]
+  }
+}
+
+# ==============================================================================
+# 4. Amazon EventBridge (Daily Ingestion Schedule)
+# ==============================================================================
+resource "aws_cloudwatch_event_rule" "daily_ingest_schedule" {
+  name                = "laplaptech-daily-clickhouse-ingest"
+  description         = "Trigger ClickHouse ingestion Lambda daily at midnight UTC+7 (17:00 UTC)"
+  schedule_expression = "cron(0 17 * * ? *)"
+
+  tags = {
+    Name        = "laplaptech-daily-ingest-rule"
+    Environment = var.tags["Environment"][0]
+    Project     = var.tags["Project"][0]
+  }
+}
+
+resource "aws_cloudwatch_event_target" "trigger_lambda_ingest" {
+  rule      = aws_cloudwatch_event_rule.daily_ingest_schedule.name
+  target_id = "TriggerLambdaIngest"
+  arn       = module.lambda_ingest.lambda_function_arn
+}
+
+# Allow EventBridge to invoke the Lambda function
+resource "aws_lambda_permission" "allow_eventbridge_ingest" {
+  statement_id  = "AllowExecutionFromEventBridge"
+  action        = "lambda:InvokeFunction"
+  function_name = module.lambda_ingest.lambda_function_name
+  principal     = "events.amazonaws.com"
+  source_arn    = aws_cloudwatch_event_rule.daily_ingest_schedule.arn
 }

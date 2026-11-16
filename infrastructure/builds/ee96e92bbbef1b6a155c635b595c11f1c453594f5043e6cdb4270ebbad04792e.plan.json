@@ -1,1 +1,0 @@
-{"filename": "builds\\ee96e92bbbef1b6a155c635b595c11f1c453594f5043e6cdb4270ebbad04792e.zip", "runtime": "python3.11", "artifacts_dir": "builds", "build_plan": [[["zip", "./src", null]]]}
