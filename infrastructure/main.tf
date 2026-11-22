@@ -74,11 +74,11 @@ module "lambda_ingest" {
   version = "~> 7.0"
 
   function_name = "laplaptech-clickhouse-ingest"
-  description   = "Daily incremental ingestion from ClickHouse to S3 Raw zone"
+  description   = "Daily incremental ingestion from ClickHouse to S3 Bronze zone"
   handler       = "ingest.lambda_handler"
   runtime       = "python3.11"
-  timeout       = 900 # 180 minutes for batch extraction
-  memory_size   = 1024
+  timeout       = 300 # 5 minutes for daily incremental extraction
+  memory_size   = 512
 
   # Package local Python code from ./src
   source_path = "${path.module}/src"
@@ -160,4 +160,116 @@ resource "aws_lambda_permission" "allow_eventbridge_ingest" {
   function_name = module.lambda_ingest.lambda_function_name
   principal     = "events.amazonaws.com"
   source_arn    = aws_cloudwatch_event_rule.daily_ingest_schedule.arn
+}
+
+# ==============================================================================
+# 5. AWS Glue Data Catalog (Medallion Databases: Bronze, Silver, Gold)
+# ==============================================================================
+resource "aws_glue_catalog_database" "medallion_dbs" {
+  for_each    = toset(["laplaptech_bronze", "laplaptech_silver", "laplaptech_gold"])
+  name        = each.value
+  description = "Glue Data Catalog database for ${each.value} layer"
+}
+
+# ==============================================================================
+# 6. Amazon Athena Workgroup
+# ==============================================================================
+resource "aws_athena_workgroup" "laplaptech_wg" {
+  name          = "laplaptech-workgroup"
+  force_destroy = true
+
+  configuration {
+    enforce_workgroup_configuration    = true
+    publish_cloudwatch_metrics_enabled = false
+
+    result_configuration {
+      output_location = "s3://${aws_s3_bucket.laplaptech_bucket[2].bucket}/athena-query-results/"
+    }
+  }
+
+  tags = {
+    Name        = "laplaptech-workgroup"
+    Environment = var.tags["Environment"][0]
+    Project     = var.tags["Project"][0]
+  }
+}
+
+# ==============================================================================
+# 7. IAM Role & AWS Glue Crawler for Bronze Layer Discovery
+# ==============================================================================
+resource "aws_iam_role" "glue_crawler_role" {
+  name = "laplaptech-glue-crawler-role"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Action = "sts:AssumeRole"
+        Effect = "Allow"
+        Principal = {
+          Service = "glue.amazonaws.com"
+        }
+      }
+    ]
+  })
+
+  tags = {
+    Environment = var.tags["Environment"][0]
+    Project     = var.tags["Project"][0]
+  }
+}
+
+resource "aws_iam_role_policy_attachment" "glue_service_role" {
+  role       = aws_iam_role.glue_crawler_role.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AWSGlueServiceRole"
+}
+
+resource "aws_iam_role_policy" "glue_s3_bronze_read" {
+  name = "laplaptech-glue-s3-bronze-read"
+  role = aws_iam_role.glue_crawler_role.id
+
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = ["s3:GetObject", "s3:ListBucket"]
+        Resource = [
+          aws_s3_bucket.laplaptech_bucket[0].arn,
+          "${aws_s3_bucket.laplaptech_bucket[0].arn}/*"
+        ]
+      }
+    ]
+  })
+}
+
+resource "aws_glue_crawler" "bronze_crawler" {
+  name          = "laplaptech-bronze-crawler"
+  database_name = aws_glue_catalog_database.medallion_dbs["laplaptech_bronze"].name
+  role          = aws_iam_role.glue_crawler_role.arn
+
+  # Crawl all 6 table folders in laplaptech-bronze
+  dynamic "s3_target" {
+    for_each = [
+      "brand",
+      "cpu_model",
+      "gpu_model",
+      "laptop_model",
+      "laptop_benchmark_result",
+      "user_event_tracking"
+    ]
+    content {
+      path = "s3://${aws_s3_bucket.laplaptech_bucket[0].bucket}/${s3_target.value}/"
+    }
+  }
+
+  schema_change_policy {
+    delete_behavior = "LOG"
+    update_behavior = "UPDATE_IN_DATABASE"
+  }
+
+  tags = {
+    Environment = var.tags["Environment"][0]
+    Project     = var.tags["Project"][0]
+  }
 }
