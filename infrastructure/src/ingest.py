@@ -12,7 +12,7 @@ s3_client = boto3.client("s3")
 RAW_BUCKET = os.environ["RAW_BUCKET_NAME"]
 SECRET_ARN = os.environ["SECRET_ARN"]
 
-# 5 smaller master/fact tables -> full daily snapshot[cite: 4]
+# 5 smaller master/fact tables -> full daily snapshot
 FULL_REFRESH_TABLES = [
     "brand",
     "cpu_model",
@@ -21,7 +21,7 @@ FULL_REFRESH_TABLES = [
     "laptop_benchmark_result",
 ]
 
-# Heavy clickstream log table -> incremental extraction by elton_created_at[cite: 4]
+# Heavy clickstream log table -> daily incremental extraction by elton_created_at[cite: 2]
 INCREMENTAL_TABLE = "user_event_tracking"
 
 
@@ -41,20 +41,16 @@ def get_clickhouse_client():
 
 
 def upload_rows_as_ndjson_gz(rows, column_names, s3_key):
-    """Serialize ClickHouse rows to Gzipped NDJSON and upload to S3 Raw zone."""
+    """Serialize ClickHouse rows to Gzipped NDJSON and upload directly to Bronze S3 bucket."""
     lines = []
     for row in rows:
         record = {}
         for col, val in zip(column_names, row):
             # Convert datetime objects to ISO strings for clean JSON serialization
-            if isinstance(val, datetime):
-                record[col] = val.isoformat()
-            else:
-                record[col] = val
+            record[col] = val.isoformat() if isinstance(val, datetime) else val
         lines.append(json.dumps(record, ensure_ascii=False))
 
-    payload = "\n".join(lines).encode("utf-8")
-    compressed_payload = gzip.compress(payload)
+    compressed_payload = gzip.compress("\n".join(lines).encode("utf-8"))
 
     s3_client.put_object(
         Bucket=RAW_BUCKET,
@@ -74,30 +70,35 @@ def lambda_handler(event, context):
     now_vn = datetime.now(vn_tz)
     date_partition = f"year={now_vn.strftime('%Y')}/month={now_vn.strftime('%m')}/day={now_vn.strftime('%d')}"
 
-    # Default lookback window: last 24 hours (can override via EventBridge test payload)
+    # Default lookback window: last 24 hours (can override via test event payload)
     lookback_hours = int(event.get("lookback_hours", 24)) if isinstance(event, dict) else 24
     cutoff_time = (datetime.now(timezone.utc) - timedelta(hours=lookback_hours)).strftime("%Y-%m-%d %H:%M:%S")
 
     summary = {}
 
-    # 1. Extract full snapshots for Dimension & Benchmark tables[cite: 4]
+    # 1. Export full snapshots for Dimension & Benchmark tables[cite: 2]
     for table in FULL_REFRESH_TABLES:
         result = client.query(f"SELECT * FROM {table}")
-        s3_key = f"raw/{table}/{date_partition}/{table}.json.gz"
+        s3_key = f"{table}/{date_partition}/{table}.json.gz"
         row_count = upload_rows_as_ndjson_gz(result.result_rows, result.column_names, s3_key)
         summary[table] = {"rows": row_count, "s3_key": s3_key}
         print(f"Exported {row_count} rows from {table} -> s3://{RAW_BUCKET}/{s3_key}")
 
-    # 2. Extract incremental window for user_event_tracking[cite: 4]
+    # 2. Export daily incremental window for user_event_tracking[cite: 2]
     inc_query = f"""
         SELECT *
         FROM {INCREMENTAL_TABLE}
         WHERE elton_created_at >= toDateTime64('{cutoff_time}', 3)
     """
     inc_result = client.query(inc_query)
-    inc_s3_key = f"raw/{INCREMENTAL_TABLE}/{date_partition}/{INCREMENTAL_TABLE}_{now_vn.strftime('%H%M%S')}.json.gz"
+    inc_s3_key = f"{INCREMENTAL_TABLE}/{date_partition}/{INCREMENTAL_TABLE}_{now_vn.strftime('%H%M%S')}.json.gz"
     inc_rows = upload_rows_as_ndjson_gz(inc_result.result_rows, inc_result.column_names, inc_s3_key)
-    summary[INCREMENTAL_TABLE] = {"rows": inc_rows, "s3_key": inc_s3_key, "cutoff_utc": cutoff_time}
+
+    summary[INCREMENTAL_TABLE] = {
+        "rows": inc_rows,
+        "s3_key": inc_s3_key,
+        "cutoff_utc": cutoff_time,
+    }
     print(f"Exported {inc_rows} incremental rows from {INCREMENTAL_TABLE} -> s3://{RAW_BUCKET}/{inc_s3_key}")
 
     return {

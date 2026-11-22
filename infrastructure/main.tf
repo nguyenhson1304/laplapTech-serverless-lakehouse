@@ -77,8 +77,8 @@ module "lambda_ingest" {
   description   = "Daily incremental ingestion from ClickHouse to S3 Raw zone"
   handler       = "ingest.lambda_handler"
   runtime       = "python3.11"
-  timeout       = 300 # 5 minutes for batch extraction
-  memory_size   = 512
+  timeout       = 900 # 180 minutes for batch extraction
+  memory_size   = 1024
 
   # Package local Python code from ./src
   source_path = "${path.module}/src"

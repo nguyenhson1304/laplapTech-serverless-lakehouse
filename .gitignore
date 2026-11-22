@@ -18,3 +18,7 @@ terraform.tfvars
 
 # Ignore environment variable file
 .env
+
+builds/
+
+.vscode/
