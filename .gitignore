@@ -22,3 +22,5 @@ terraform.tfvars
 builds/
 
 .vscode/
+
+logs/
