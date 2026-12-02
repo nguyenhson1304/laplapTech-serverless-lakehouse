@@ -32,5 +32,11 @@ clean-targets:         # directories to be removed by `dbt clean`
 models:
   laplaptech:
     # Config indicated by + and applies to all files under models/example/
-    example:
-      +materialized: view
+    silver:
+      +materialized: table
+      +schema: laplaptech_silver
+      +table_type: iceberg
+      +format: parquet
+    gold:
+      +materialized: table
+      +schema: laplaptech_gold
