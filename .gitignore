@@ -24,3 +24,5 @@ builds/
 .vscode/
 
 logs/
+
+test.sql

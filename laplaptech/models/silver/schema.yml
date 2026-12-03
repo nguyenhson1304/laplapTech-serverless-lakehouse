@@ -1,0 +1,36 @@
+models:
+  - name: brand
+    columns:
+      - name: id
+        data_tests:
+          - not_null
+          - unique
+      - name: name
+        data_tests:
+          - not_null
+      - name: is_chip_brand
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [true, false, null]
+      - name: created_on
+        data_tests:
+          - not_null
+      - name: changed_on
+        data_tests:
+          - not_null
+          - valid_time:
+              arguments:
+                column_name_a: created_on
+      - name: created_by_fk
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+      - name: changed_by_fk
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2]
