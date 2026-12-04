@@ -13,7 +13,8 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [true, false, null]
+                values: [true, false]
+                quote: false
       - name: created_on
         data_tests:
           - not_null
@@ -29,12 +30,14 @@ models:
           - accepted_values:
               arguments:
                 values: [1, 2]
+                quote: false
       - name: changed_by_fk
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: [1, 2]
+                quote: false
 
   # cpu_model schema
   - name: cpu_model
@@ -57,7 +60,8 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [true, false, null]
+                values: [true, false]
+                quote: false
       - name: created_on
         data_tests:
           - not_null
@@ -73,12 +77,14 @@ models:
           - accepted_values:
               arguments:
                 values: [1, 2]
+                quote: false
       - name: changed_by_fk
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: [1, 2]
+                quote: false
 
   # gpu_model schema
   - name: gpu_model
@@ -101,7 +107,8 @@ models:
         data_tests:
           - accepted_values:
               arguments:
-                values: [true, false, null]
+                values: [true, false]
+                quote: false
       - name: created_on
         data_tests:
           - not_null
@@ -117,9 +124,126 @@ models:
           - accepted_values:
               arguments:
                 values: [1, 2]
+                quote: false
       - name: changed_by_fk
         data_tests:
           - not_null
           - accepted_values:
               arguments:
                 values: [1, 2]
+                quote: false
+
+  # laptop_model schema
+  - name: laptop_model
+    columns:
+      - name: id
+        data_tests:
+          - not_null
+          - unique
+      - name: name
+        data_tests:
+          - not_null
+      - name: brand_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('brand')
+                field: id
+      - name: cpu_model_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('cpu_model')
+                field: id
+      - name: gpu_model_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('gpu_model')
+                field: id
+      - name: year_introduce
+        data_tests:
+          - is_negative
+      - name: cpu_tdp_w
+        data_tests:
+          - is_negative
+      - name: gpu_tdp_w
+        data_tests:
+          - is_negative
+      - name: battery_capacity_whr
+        data_tests:
+          - is_negative
+      - name: screen_size
+        data_tests:
+          - is_negative
+      - name: screen_dimension_width
+        data_tests:
+          - is_negative
+      - name: screen_dimension_height
+        data_tests:
+          - is_negative
+      - name: screen_ppi
+        data_tests:
+          - is_negative
+      - name: laptop_weight
+        data_tests:
+          - is_negative
+      - name: charger_weight
+        data_tests:
+          - is_negative
+      - name: is_gaming_laptop
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+      - name: is_workstation
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+      - name: is_mobile_device
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+      - name: is_visible
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+      - name: is_active
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+      - name: created_on
+        data_tests:
+          - not_null
+      - name: changed_on
+        data_tests:
+          - not_null
+          - valid_time:
+              arguments:
+                column_name_a: created_on
+      - name: created_by_fk
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+                quote: false
+      - name: changed_by_fk
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+                quote: false

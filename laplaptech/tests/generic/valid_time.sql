@@ -4,6 +4,6 @@
         {{ column_name }},
         {{ column_name_a }}
     from {{ model }}
-    where {{ column_name }} >= {{ column_name_a }}
+    where {{ column_name }} < {{ column_name_a }}
 
 {% endtest %}
