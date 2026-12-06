@@ -247,3 +247,92 @@ models:
               arguments:
                 values: [1, 2]
                 quote: false
+
+  # laptop_benchmark_result schema
+  - name: laptop_benchmark_result
+    columns:
+      - name: id
+        data_tests:
+          - not_null
+          - unique
+      - name: laptop_model_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('laptop_model')
+                field: id
+      - name: office_battery_result_minutes
+        data_tests:
+          - is_negative
+      - name: gaming_battery_result_minutes
+        data_tests:
+          - is_negative
+      - name: foldable_opening_battery_result_minutes
+        data_tests:
+          - is_negative
+      - name: geekbench_6_compute_gpu_plugged_in
+        data_tests:
+          - is_negative
+      - name: geekbench_6_compute_gpu_battery
+        data_tests:
+          - is_negative
+      - name: geekbench_6_cpu_single_core_plugged_in
+        data_tests:
+          - is_negative
+      - name: geekbench_6_cpu_single_core_battery
+        data_tests:
+          - is_negative
+      - name: geekbench_6_cpu_multi_core_plugged_in
+        data_tests:
+          - is_negative
+      - name: geekbench_6_cpu_multi_core_battery
+        data_tests:
+          - is_negative
+      - name: geekbench_7_compute_gpu_plugged_in
+        data_tests:
+          - is_negative
+      - name: geekbench_7_compute_gpu_battery
+        data_tests:
+          - is_negative
+      - name: geekbench_7_cpu_single_core_plugged_in
+        data_tests:
+          - is_negative
+      - name: geekbench_7_cpu_single_core_battery
+        data_tests:
+          - is_negative
+      - name: geekbench_7_cpu_multi_core_plugged_in
+        data_tests:
+          - is_negative
+      - name: geekbench_7_cpu_multi_core_battery
+        data_tests:
+          - is_negative
+      - name: is_active
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [true, false]
+                quote: false
+      - name: created_on
+        data_tests:
+          - not_null
+      - name: changed_on
+        data_tests:
+          - not_null
+          - valid_time:
+              arguments:
+                column_name_a: created_on
+      - name: created_by_fk
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+                quote: false
+      - name: changed_by_fk
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2]
+                quote: false

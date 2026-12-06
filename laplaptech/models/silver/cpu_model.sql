@@ -25,5 +25,5 @@ select
     rn.changed_by_fk,
     rn.elton_created_at
 from row_num as rn
-inner join {{ ref('brand') }} as b on rn.brand_id = b.id
+right join {{ ref('brand') }} as b on rn.brand_id = b.id
 where rn.row_num = 1

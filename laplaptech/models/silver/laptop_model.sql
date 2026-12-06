@@ -65,7 +65,7 @@ select
     rn.changed_by_fk,
     rn.elton_created_at
 from row_num as rn
-inner join {{ ref('brand') }} as b on rn.brand_id = b.id
-inner join {{ ref('cpu_model') }} as cm on rn.cpu_model_id = cm.id
-inner join {{ ref('gpu_model') }} as gm on rn.gpu_model_id = gm.id
+right join {{ ref('brand') }} as b on rn.brand_id = b.id
+right join {{ ref('cpu_model') }} as cm on rn.cpu_model_id = cm.id
+right join {{ ref('gpu_model') }} as gm on rn.gpu_model_id = gm.id
 where rn.row_num = 1
