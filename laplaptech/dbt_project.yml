@@ -40,3 +40,6 @@ models:
     gold:
       +materialized: table
       +schema: laplaptech_gold
+      +table_type: iceberg
+      +format: parquet
+      +s3_data_dir: s3://laplaptech-gold/
