@@ -1,0 +1,57 @@
+name: Daily dbt Build (Silver & Gold)
+
+on:
+  schedule:
+    # Runs at 17:15 UTC (00:15 AM UTC+7), 15 mins after AWS Step Functions finishes
+    - cron: "15 17 * * *"
+  workflow_dispatch: # Allows manual trigger from GitHub UI anytime
+
+jobs:
+  dbt_build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./laplaptech # Adjust to the relative folder containing dbt_project.yml
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dbt-athena
+        run: |
+          pip install --upgrade pip
+          pip install dbt-core dbt-athena-community
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Create dbt profiles.yml
+        run: |
+          mkdir -p ~/.dbt
+          cat <<EOF > ~/.dbt/profiles.yml
+          laplaptech:
+            target: dev
+            outputs:
+              dev:
+                type: athena
+                s3_staging_dir: s3://laplaptech-gold/athena-query-results/
+                s3_data_dir: s3://laplaptech-silver/
+                s3_data_naming: schema_table_unique
+                region_name: us-east-1
+                schema: laplaptech_silver
+                database: awsdatacatalog
+                work_group: laplaptech-workgroup
+                threads: 4
+          EOF
+
+      - name: Run dbt build (Models + Tests)
+        run: dbt build
