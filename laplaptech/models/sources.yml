@@ -1,0 +1,11 @@
+sources:
+  - name: laplaptech_bronze
+    database: awsdatacatalog
+    schema: laplaptech_bronze
+    tables:
+      - name: brand
+      - name: cpu_model
+      - name: gpu_model
+      - name: laptop_model
+      - name: laptop_benchmark_result
+      - name: user_event_tracking
