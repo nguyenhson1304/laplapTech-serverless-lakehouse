@@ -267,6 +267,11 @@ resource "aws_glue_crawler" "bronze_crawler" {
   database_name = aws_glue_catalog_database.medallion_dbs["laplaptech_bronze"].name
   role          = aws_iam_role.glue_crawler_role.arn
 
+  depends_on = [
+    aws_iam_role_policy_attachment.glue_service_role,
+    aws_iam_role_policy.glue_s3_bronze_read
+  ]
+
   # Crawl all 6 table folders in laplaptech-bronze
   dynamic "s3_target" {
     for_each = [
