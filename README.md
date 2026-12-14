@@ -34,6 +34,10 @@ LaplapTech generates relational hardware specifications, lab benchmark records, 
 
 ## 2. Architecture & Tech Stack
 
+> **[Data Architecture]**
+
+![data architecture](/images/data-architecture.png)
+
 > **[AWS Architecture Diagram]**
 
 ![aws architecture](/images/aws-architecture.png)
@@ -80,8 +84,6 @@ LaplapTech generates relational hardware specifications, lab benchmark records, 
   - `mart_search_intent`: Collapses rapid autocomplete keystroke prefixes via `LEAD()` window functions into true search queries and tracks downstream click-through rates.
 
 ---
-
-## 4. Repository Structure
 
 ## 4. Repository Structure
 
